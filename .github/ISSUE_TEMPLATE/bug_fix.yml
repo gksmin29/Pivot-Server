@@ -1,26 +1,30 @@
 name: Bug Fix Template
-description: 버그 수정 템플릿
+description: Pivot 버그 수정 템플릿
 title: "🐛 [Bug]: "
 labels: ["🐛 Bug"]
 
 body:
+  - type: markdown
+    attributes:
+      value: |
+        실제 비밀값과 개인 소비정보를 입력하지 마세요. 재현 예시에는 가상 데이터를 사용하고, 로그와 스크린샷의 민감정보를 제거해 주세요.
+
   - type: dropdown
     id: bug-type
     attributes:
-      label: "✅ 버그 종류"
-      description: "발생한 버그의 종류를 선택하세요."
+      label: "✅ 기능 영역"
+      description: "가장 관련 있는 영역을 선택하세요."
       options:
-        - "기타"
         - "회원/인증"
-        - "지도/위치"
-        - "카페 정보"
-        - "검색/필터"
-        - "리뷰"
-        - "카페 특징/태그"
-        - "북마크/찜"
-        - "외부 API 연동"
-        - "서버/배포"
-        - "DB"
+        - "월 예산"
+        - "일일 가용액/계산"
+        - "소비 기록"
+        - "카테고리/결제 수단"
+        - "고정 지출"
+        - "월 초기화/결산"
+        - "통계"
+        - "개발 환경/공통 설정"
+        - "기타"
     validations:
       required: true
 
@@ -28,12 +32,9 @@ body:
     id: bug-description
     attributes:
       label: "🐞 버그 설명"
-      description: "어떤 문제가 발생했는지 설명해주세요."
+      description: "어떤 상황에서 어떤 문제가 발생하는지 적어주세요."
       placeholder: |
-        ex)
-        - 로그인 요청 시 500 에러가 발생합니다.
-        - 존재하지 않는 카페 ID로 조회하면 예외 응답이 제대로 반환되지 않습니다.
-        - 특정 조건에서 리뷰 이미지가 저장되지 않습니다.
+        예: 예산 미등록 상태에서 소비를 등록하면 오류가 발생한다.
     validations:
       required: true
 
@@ -41,36 +42,57 @@ body:
     id: bug-reproduction
     attributes:
       label: "🔁 재현 방법"
-      description: "버그를 재현할 수 있는 과정을 순서대로 적어주세요."
+      description: "가상 데이터로 초기 상태, 입력값, 실행 순서를 적어주세요. 날짜 관련 문제는 KST 기준 날짜와 시각을 포함해 주세요."
       placeholder: |
-        ex)
-        1. /api/v1/members/login으로 로그인 요청
-        2. 잘못된 비밀번호 입력
-        3. 응답 상태 코드 확인
-        4. 401이 아닌 500 에러 발생
+        1. 이번 달 예산이 없는 테스트 회원으로 로그인한다.
+        2. 사용 가능한 카테고리를 선택해 현재 시각의 일일 지출 5,000원을 등록한다.
+        3. 응답 상태 코드와 소비 목록을 확인한다.
     validations:
-      required: false
+      required: true
 
   - type: textarea
     id: expected-result
     attributes:
       label: "✅ 기대 동작"
-      description: "정상적으로는 어떻게 동작해야 하는지 적어주세요."
+      description: "요구사항에 따른 응답, 저장 상태 또는 계산값을 적어주세요."
       placeholder: |
-        ex)
-        - 잘못된 비밀번호 입력 시 401 Unauthorized 응답이 반환되어야 합니다.
+        예: 201 응답으로 소비가 저장되고, 예산 미등록 상태는 0원과 구분되어야 한다.
     validations:
-      required: false
+      required: true
 
   - type: textarea
     id: actual-result
     attributes:
       label: "❌ 실제 동작"
-      description: "현재 실제로 어떤 결과가 발생하는지 적어주세요."
+      description: "실제로 관찰한 응답, 저장 상태 또는 계산값을 적어주세요."
       placeholder: |
-        ex)
-        - 500 Internal Server Error가 반환됩니다.
-        - 서버 로그에 NullPointerException이 발생합니다.
+        예: 500 응답이 반환되고 소비 목록에도 기록이 없다.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: "🛠️ 실행 환경"
+      description: "재현한 커밋, Java/MySQL 버전과 실행 방법을 적어주세요. DB 비밀번호나 접속 비밀값은 제외해 주세요."
+      placeholder: |
+        커밋:
+        Java / MySQL 버전:
+        실행 방법(IDE, Gradle 등):
+        발생 일시(KST):
+    validations:
+      required: false
+
+  - type: textarea
+    id: requirements
+    attributes:
+      label: "📋 관련 요구사항과 테스트"
+      description: "관련 문서, 요구사항 ID, docs/12-test-scenarios.md의 테스트 번호를 적어주세요. 미결정 정책은 별도로 표시해 주세요."
+      placeholder: |
+        관련 문서: docs/02-budget.md
+        요구사항: BUD-03
+        관련 테스트: T26
+        미결정 정책: 없음
     validations:
       required: false
 
@@ -78,12 +100,10 @@ body:
     id: additional-context
     attributes:
       label: "📎 참고 자료"
-      description: "스크린샷, 로그, 에러 메시지, 관련 API 등을 첨부해주세요."
+      description: "민감정보를 제거한 오류 로그, 요청·응답 예시, 스크린샷이나 관련 이슈를 첨부해 주세요."
       placeholder: |
-        ex)
-        - 에러 로그
-        - 요청/응답 예시
-        - 스크린샷
-        - 관련 이슈 번호
+        오류 로그:
+        요청·응답 예시(가상 데이터):
+        관련 이슈:
     validations:
       required: false

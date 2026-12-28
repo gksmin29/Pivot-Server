@@ -1,35 +1,62 @@
 name: Feature Template
-description: 기능 추가 템플릿
+description: Pivot 기능 추가 템플릿
 title: "✨ [Feat]: "
 labels: ["✨ feature"]
 
 body:
+  - type: markdown
+    attributes:
+      value: |
+        실제 비밀값과 개인 소비정보를 입력하지 마세요. 재현 예시에는 가상 데이터를 사용하고, 로그와 스크린샷의 민감정보를 제거해 주세요.
+
   - type: dropdown
     id: feature-type
     attributes:
-      label: "✅ 기능 종류"
-      description: "추가할 기능의 종류를 선택하세요."
+      label: "✅ 기능 영역"
+      description: "가장 관련 있는 영역을 선택하세요."
       options:
-        - "기타"
         - "회원/인증"
-        - "지도/위치"
-        - "카페 정보"
-        - "검색/필터"
-        - "리뷰"
-        - "카페 특징/태그"
-        - "북마크/찜"
-        - "외부 API 연동"
+        - "월 예산"
+        - "일일 가용액/계산"
+        - "소비 기록"
+        - "카테고리/결제 수단"
+        - "고정 지출"
+        - "월 초기화/결산"
+        - "통계"
+        - "개발 환경/공통 설정"
+        - "기타"
     validations:
       required: true
+
   - type: textarea
     id: feature-detail
     attributes:
-      label: "👀 자세한 내용 (Optional)"
-      description: "작업할 기능에 대한 자세한 설명을 적어주세요."
+      label: "👀 사용자 시나리오"
+      description: "누가 어떤 상황에서 무엇을 하며, 어떤 결과를 얻어야 하는지 적어주세요."
       placeholder: |
-        ex)
-        - 현재 위치 기반 주변 카페 조회
-        - 카페 목록을 거리순으로 정렬
-        - 응답에 카페명, 주소, 좌표, 대표 태그 포함
+        예: 사용자가 월 예산을 등록하지 않은 상태에서도 소비를 기록하고 목록에서 확인한다.
+    validations:
+      required: true
+
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: "💬 미결정 사항"
+      description: "docs/14-review.md 및 관련 문서의 제안 중 결정이 필요한 내용을 적어주세요. 승인 전 제안을 확정 요구사항이나 테스트 기대값으로 취급하지 않습니다."
+      placeholder: |
+        미결정 사항:
+        선택지와 예상 결과:
+        설계 검토가 필요한 내용:
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: "📎 참고 자료"
+      description: "관련 이슈나 설계 자료를 첨부해 주세요."
+      placeholder: |
+        관련 이슈:
+        참고 자료:
     validations:
       required: false
