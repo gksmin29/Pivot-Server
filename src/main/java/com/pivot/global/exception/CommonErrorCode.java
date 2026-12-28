@@ -1,7 +1,9 @@
 package com.pivot.global.exception;
 
+import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
+@Getter
 public enum CommonErrorCode implements ErrorCode {
     INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
@@ -21,7 +23,5 @@ public enum CommonErrorCode implements ErrorCode {
         this.message = message;
     }
 
-    public HttpStatus getStatus() { return status; }
     public String getCode() { return name(); }
-    public String getMessage() { return message; }
 }
