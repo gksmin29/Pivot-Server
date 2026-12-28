@@ -14,3 +14,10 @@ spring:
         format_sql: true
     show-sql: false         # 실행되는 SQL을 콘솔에 출력 (개발용)
     defer-datasource-initialization: true
+
+springdoc:
+  paths-to-match: /api/v1/**
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}

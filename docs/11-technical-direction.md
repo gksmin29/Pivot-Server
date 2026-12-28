@@ -38,3 +38,16 @@ JSON 본문이 있는 응답은 global.response.CustomResponse<T>의 status, cod
 ## 로컬 설정
 
 기본 application.yml 한 개를 사용한다. 로컬 비밀값만 별도 파일로 분리하고 예시 파일에는 키만 둔다. 운영은 환경변수를 사용한다. 별도 Spring Profile은 후속 검토다. 로컬 update, 독립 테스트 DB create-drop, 운영 validate를 사용한다. 테스트 연결을 확인하지 못하면 개발 DB에 대체 연결하지 않는다.
+
+## Swagger 설정
+
+Spring Boot 4.2.1에 springdoc-openapi-starter-webmvc-ui 3.3.1을 사용한다.
+
+- UI: `/swagger-ui/index.html` (`/swagger-ui.html`에서 이동 가능)
+- OpenAPI JSON: `/v3/api-docs`, YAML: `/v3/api-docs.yaml`
+- `/api/v1/**`의 API를 자동 문서화한다. 제목은 Pivot API, 문서 버전은 v1이다.
+- 문서 조회 GET 경로는 인증 없이 접근할 수 있다. 그 외 API의 인증·CSRF 정책은 유지한다.
+- 로컬 기본값은 활성화이며 `SWAGGER_ENABLED=false`로 UI와 API 명세를 함께 비활성화한다.
+- 서버 주소는 고정하지 않는다. JWT 인증 설정과 회원가입 상세 설명·오류 예시는 후속 작업이다.
+- UI의 Try it out은 실제 API를 호출하므로 가입 요청은 실제 DB에 저장된다.
+- 설정 추가와 실제 실행 검증 완료는 구분한다.
