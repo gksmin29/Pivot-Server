@@ -33,7 +33,7 @@
 
 실제 경로는 설계 검토 시 확정한다. 예산 증감은 예시로 POST /api/v1/budgets/{budgetId}/adjustments 를 쓸 수 있다. PATCH는 생략과 명시적 null을 구분한다.
 
-성공 시 데이터 본문을 직접 반환한다. 조회·변경 결과와 로그인은 200, 생성은 201, 본문 없는 삭제와 로그아웃은 204다. 오류는 status, code, message로 통일한다. 입력 오류 400, 미인증 401, 권한 부족 403, 없음 404, 충돌 409, 서버 오류 500을 구분한다.
+JSON 본문이 있는 응답은 global.response.CustomResponse<T>의 status, code, message, data로 통일한다. 성공 code는 SUCCESS, message는 “요청이 성공했습니다.”이며 data에 응답 DTO를 담는다. 오류는 기존 코드와 메시지를 유지하고 data를 null로 반환한다. 네 필드는 모두 직렬화한다. 조회·변경 결과와 로그인은 200, 생성은 201, 본문 없는 삭제와 로그아웃은 204다. 204는 CustomResponse 없이 빈 본문으로 반환한다. Controller는 실제 DTO 타입을 명시하며, 고정 생성 상태는 @ResponseStatus로, 동적 상태와 헤더는 ResponseEntity로 지정한다. 본문의 status와 실제 HTTP 상태는 일치해야 하며 자동 래핑 Advice는 사용하지 않는다. 입력 오류 400, 미인증 401, 권한 부족 403, 없음 404, 충돌 409, 서버 오류 500을 구분한다.
 
 ## 로컬 설정
 
