@@ -9,7 +9,10 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
     @Bean
     public OpenAPI pivotOpenApi() {
-        return new OpenAPI().info(new Info()
+        return new OpenAPI().components(new io.swagger.v3.oas.models.Components()
+                .addSecuritySchemes("bearerAuth", new io.swagger.v3.oas.models.security.SecurityScheme()
+                    .type(io.swagger.v3.oas.models.security.SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
+                .info(new Info()
                 .title("Pivot API")
                 .description("Pivot 가계부 백엔드 API 문서")
                 .version("v1"));
