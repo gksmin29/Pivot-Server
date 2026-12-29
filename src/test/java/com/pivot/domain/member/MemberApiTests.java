@@ -3,6 +3,7 @@ package com.pivot.domain.member;
 import com.pivot.domain.member.controller.MemberController;
 import com.pivot.domain.member.dto.MemberResponse;
 import com.pivot.domain.member.service.MemberCommandService;
+import com.pivot.domain.member.service.MemberQueryService;
 import com.pivot.global.config.SecurityConfig;
 import com.pivot.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.*;
@@ -86,11 +87,44 @@ class MemberApiTests {
                 .andExpect(header().string("Set-Cookie",org.hamcrest.Matchers.containsString("Max-Age=0")));
         verify(auth).logout("refresh-fixture");
     }
+    @Test
+    @DisplayName("본인 조회는 요청의 회원 ID 대신 인증된 회원 ID를 사용한다")
+    void myInfo() throws Exception {
+        var auth=context.getBean(com.pivot.domain.auth.service.AuthService.class);
+        var query=context.getBean(MemberQueryService.class);
+        when(auth.authenticate("access-fixture")).thenReturn(
+                new com.pivot.domain.auth.service.AuthService.AuthenticatedMember(7L,"session-fixture","ROLE_USER"));
+        when(query.getMyInfo(7L)).thenReturn(new MemberResponse(7L,"user@example.com","사용자"));
+        mvc.perform(get("/api/v1/members/me").param("memberId","99")
+                .header("Authorization","Bearer access-fixture"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.id").value(7))
+                .andExpect(jsonPath("$.data.email").value("user@example.com"))
+                .andExpect(jsonPath("$.data.nickname").value("사용자"))
+                .andExpect(jsonPath("$.data.length()").value(3));
+        verify(query).getMyInfo(7L);
+        verify(query,never()).getMyInfo(99L);
+    }
+
+    @Test
+    @DisplayName("토큰 누락 또는 인증 실패 시 본인 정보 조회를 거절한다")
+    void myInfoUnauthorized() throws Exception {
+        var auth=context.getBean(com.pivot.domain.auth.service.AuthService.class);
+        mvc.perform(get("/api/v1/members/me")).andExpect(status().isUnauthorized());
+        for (String token : new String[]{"expired-fixture", "logged-out-fixture"}) {
+            when(auth.authenticate(token)).thenThrow(new com.pivot.global.exception.BusinessException(
+                    com.pivot.domain.auth.exception.AuthErrorCode.INVALID_TOKEN));
+            mvc.perform(get("/api/v1/members/me").header("Authorization","Bearer " + token))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+        }
+        verifyNoInteractions(context.getBean(MemberQueryService.class));
+    }
     @Configuration
     @EnableWebMvc
     @Import({SecurityConfig.class, MemberController.class, GlobalExceptionHandler.class, com.pivot.domain.auth.controller.AuthController.class})
     static class Config {
         @Bean com.pivot.domain.auth.service.AuthService authService() { return mock(com.pivot.domain.auth.service.AuthService.class); }
+        @Bean MemberQueryService queryService() { return mock(MemberQueryService.class); }
         @Bean MemberCommandService service() { return mock(MemberCommandService.class); }
         @Bean ObjectMapper objectMapper() { return new ObjectMapper(); }
     }
