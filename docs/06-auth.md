@@ -2,7 +2,7 @@
 
 ## 현재 구현 단계: 이메일 회원가입
 
-이 단계에서는 이메일 인증·동의 처리·로그인·JWT를 제외한다. 아래 전체 요구사항의 인증·동의 항목은 후속 작업이며, 가입 이메일을 인증 완료로 취급하지 않는다.
+회원가입 단계에서는 이메일 인증·동의 처리를 제외한다. 로그인·JWT의 현재 구현 계약은 문서 하단에 별도로 정리한다. 아래 전체 요구사항의 인증·동의 항목은 후속 작업이며, 가입 이메일을 인증 완료로 취급하지 않는다.
 
 - POST /api/v1/members: email, password, nickname 세 필드만 입력한다. 비밀번호 확인값은 받지 않는다.
 - 이메일은 앞뒤 공백 제거와 소문자 변환 후 최대 254자·형식을 검증하고 중복을 제한한다.
@@ -33,3 +33,27 @@ Access Token은 메모리와 Authorization Bearer 헤더, Refresh Token은 HttpO
 ## 오류 및 접근
 
 자격 증명 오류는 이메일 존재 여부와 무관하게 동일한 401로 응답한다. 인증 만료·누락도 401, 권한 부족은 403, 타인 소유의 개인 리소스는 404로 처리한다. 로그인·가입·이메일 인증·비밀번호 복구에는 기존 로그인이 필요하지 않다. 보안 필터에서 발생한 실패도 공통 오류 형식을 따른다.
+
+
+## 로그인 구현 계약
+
+- `POST /api/v1/auth/login`: email, password, rememberMe(기본 false). 성공은 200이며 data는 accessToken, tokenType(Bearer), accessTokenExpiresAt이다.
+- `POST /api/v1/auth/refresh`: refresh_token 쿠키로 재발급하며 응답은 로그인과 같다. 클라이언트는 재발급을 한 번에 하나만 요청한다. 이전 Refresh Token 재사용은 401이다.
+- `POST /api/v1/auth/logout`: 현재 쿠키에 대응하는 로그인만 무효화하고 쿠키를 삭제한다. 반복 호출과 만료된 쿠키도 204로 처리한다.
+- 로그인·재발급·로그아웃 전 `GET /api/v1/auth/csrf`를 호출한다. 응답 data의 headerName/token을 이후 요청 헤더로 보내고 CSRF 쿠키도 함께 전송한다. 이 값은 Spring의 마스킹된 CSRF 토큰이며 쿠키 값을 직접 헤더에 복사하지 않는다.
+- Access Token은 최대 15분, 일반 로그인은 마지막 인증 API 요청 후 30분, 유지 로그인은 최초 로그인부터 최대 14일이다. 재발급은 활동을 갱신하지 않는다.
+- 일반 로그인의 Refresh JWT는 발급 시점부터 14일의 상한을 가지며 쿠키는 세션 쿠키다. 실제 이용 가능 여부는 DB의 30분 미활동 만료를 추가로 검사한다. 유지 로그인 쿠키는 최초 14일 한도까지 저장된다.
+- 로그인별 상태와 Refresh Token의 SHA-256 검증값을 MySQL에 저장한다. 동일 로그인 행을 잠가 갱신·재발급·로그아웃을 직렬화한다. 이미 처리 중인 요청의 취소까지 보장하지는 않는다.
+- 이메일별 15분 내 실패 5회 후 15분 제한(429), 성공하면 초기화한다. 없는 이메일과 비밀번호 오류는 같은 401로 처리한다. 실패 횟수는 오류 응답 시에도 저장된다.
+- JWT 로직은 global.jwt, 로그인 업무는 domain.auth에 둔다. HS256 키는 32바이트 이상 난수의 Base64인 JWT_SECRET으로 제공하며 기본 비밀키는 없다.
+- HttpOnly, SameSite=Lax, host-only 쿠키를 사용한다. Refresh 쿠키 Path는 /api/v1/auth다. 기본 Secure=true이며 로컬 HTTP 테스트만 AUTH_COOKIE_SECURE=false로 실행한다.
+- 우선 동일 출처 Swagger를 사용한다. 별도 프론트 CORS 허용은 추가하지 않는다. 인증 API를 Swagger에서 호출할 때 CSRF 응답 헤더 이름과 값을 함께 보내야 한다.
+- 이메일 인증·동의·비밀번호 변경·탈퇴는 이번 범위에서 구현하지 않는다. 빌드·DB 검증 상태는 구현 여부와 별도로 보고한다.
+
+
+## 본인 정보 조회
+
+`GET /api/v1/members/me`는 Authorization Bearer Access Token으로 인증한 회원만 조회한다.
+요청 본문과 회원 ID 입력은 사용하지 않는다. 200 CustomResponse의 data는 id, email, nickname이다.
+토큰 누락·만료·로그아웃 상태는 401이며, 인증 이후 회원이 사라진 경우에도 401로 처리한다.
+조회 서비스는 읽기 전용 트랜잭션이며 기존 JWT 인증 단계에서는 마지막 활동 시각을 갱신한다.
