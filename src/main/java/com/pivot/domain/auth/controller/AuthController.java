@@ -25,7 +25,8 @@ public class AuthController {
     @GetMapping("/csrf")
     @Operation(summary = "CSRF 토큰 발급", description = "로그인, 토큰 재발급, 로그아웃 요청에서 사용할 CSRF 헤더 이름과 토큰을 반환하고 CSRF 쿠키를 설정합니다.")
     @ApiResponse(responseCode = "200", description = "CSRF 토큰 발급 성공", useReturnTypeSchema = true)
-    public CustomResponse<CsrfResponse> csrf(CsrfToken token) {
+    public CustomResponse<CsrfResponse> csrf(
+            @io.swagger.v3.oas.annotations.Parameter(hidden = true) CsrfToken token) {
         return CustomResponse.success(new CsrfResponse(token.getHeaderName(), token.getToken()));
     }
     @Operation(summary = "로그인", description = "이메일과 비밀번호를 검증하고 Access Token을 반환합니다. Refresh Token은 HttpOnly 쿠키로 설정합니다.")
