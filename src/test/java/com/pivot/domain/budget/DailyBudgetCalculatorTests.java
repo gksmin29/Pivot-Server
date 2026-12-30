@@ -35,6 +35,6 @@ class DailyBudgetCalculatorTests {
         var allocation = calculator.calculate(100_000, YearMonth.of(2026, 2), LocalDate.of(2026, 2, 1));
 
         assertEquals(3_570, allocation.dailyBaseAmount());
-        assertEquals(3_640, allocation.lastDayAmount());
+        assertEquals(3_610, allocation.lastDayAmount());
     }
 }
