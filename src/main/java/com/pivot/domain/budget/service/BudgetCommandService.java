@@ -9,6 +9,7 @@ import com.pivot.domain.budget.repository.MonthlyBudgetRepository;
 import com.pivot.global.exception.BusinessException;
 import com.pivot.global.exception.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import java.time.format.DateTimeParseException;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BudgetCommandService {
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
@@ -37,6 +39,8 @@ public class BudgetCommandService {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
         if (repository.existsByMemberIdAndYearMonth(memberId, yearMonth.toString())) {
+            log.warn("[BudgetCommandService]: 월 예산 등록 거절 memberId={} yearMonth={} reason=already_exists",
+                    memberId, yearMonth);
             throw new BusinessException(BudgetErrorCode.BUDGET_ALREADY_EXISTS);
         }
 
@@ -46,9 +50,12 @@ public class BudgetCommandService {
         try {
             budget = repository.saveAndFlush(budget);
         } catch (DataIntegrityViolationException exception) {
+            log.warn("[BudgetCommandService]: 월 예산 등록 충돌 memberId={} yearMonth={} reason=unique_constraint",
+                    memberId, yearMonth);
             throw new BusinessException(BudgetErrorCode.BUDGET_ALREADY_EXISTS);
         }
         var allocation = calculator.calculate(request.amount(), yearMonth, appliedFrom);
+        log.info("[BudgetCommandService]: 월 예산 등록 성공 memberId={} yearMonth={}", memberId, yearMonth);
         return BudgetResponse.registered(budget, allocation.dailyBaseAmount(), allocation.lastDayAmount());
     }
 
