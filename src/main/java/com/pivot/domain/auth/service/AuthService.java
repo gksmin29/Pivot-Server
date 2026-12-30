@@ -9,6 +9,7 @@ import com.pivot.global.exception.BusinessException;
 import com.pivot.global.jwt.JwtProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import java.time.*;
@@ -17,6 +18,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 @Service
+@Slf4j
 public class AuthService {
     private final MemberRepository members;
     private final LoginSessionRepository sessions;
@@ -37,46 +39,79 @@ public class AuthService {
             Instant now=clock.instant();
             attempts.ensureExists(request.email());
             var attempt=attempts.findLocked(request.email());
-            if (attempt.blocked(now)) return new LoginResult(null, AuthErrorCode.LOGIN_RATE_LIMITED);
+            if (attempt.blocked(now)) return new LoginResult(null, null, AuthErrorCode.LOGIN_RATE_LIMITED);
             var member=members.findByEmail(request.email());
             boolean matches=passwords.matches(request.password(), member.map(m -> m.getPasswordHash()).orElse(dummyHash));
             if (member.isEmpty() || !matches) {
                 attempt.failed(now);
-                return new LoginResult(null, AuthErrorCode.INVALID_CREDENTIALS);
+                return new LoginResult(null, null, AuthErrorCode.INVALID_CREDENTIALS);
             }
             attempt.reset();
             var session=LoginSession.create(member.get().getId(), request.rememberMe(), now);
             var tokens=issue(session);
             sessions.save(session);
-            return new LoginResult(tokens, null);
+            return new LoginResult(tokens, member.get().getId(), null);
         });
-        if (result.error()!=null) throw new BusinessException(result.error());
+        if (result.error()!=null) {
+            log.warn("[AuthService]: 로그인 실패 reason={}", result.error().getCode());
+            throw new BusinessException(result.error());
+        }
+        log.info("[AuthService]: 로그인 성공 memberId={}", result.memberId());
         return result.tokens();
     }
     public IssuedTokens refresh(String token) {
-        var identity=parse(token, "refresh");
-        return tx.execute(status -> {
-            var session=checked(identity);
-            if (!hash(token).equals(session.getRefreshHash())) throw invalid();
-            return issue(session);
-        });
+        try {
+            var identity=parse(token, "refresh");
+            IssuedTokens tokens = tx.execute(status -> {
+                var session=checked(identity);
+                if (!hash(token).equals(session.getRefreshHash())) throw invalid();
+                return issue(session);
+            });
+            log.info("[AuthService]: 토큰 재발급 성공 memberId={}", identity.memberId());
+            return tokens;
+        } catch (BusinessException exception) {
+            log.warn("[AuthService]: 토큰 재발급 실패 reason={}", exception.getErrorCode().getCode());
+            throw exception;
+        }
     }
     public void logout(String token) {
-        if (token==null || token.isBlank()) return;
+        if (token==null || token.isBlank()) {
+            log.info("[AuthService]: 로그아웃 완료 reason=no_refresh_token");
+            return;
+        }
         JwtProvider.TokenIdentity identity;
-        try { identity=jwt.parse(token, "refresh"); } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) { return; }
-        tx.executeWithoutResult(status -> sessions.findLocked(identity.sessionId()).ifPresent(session -> {
-            if (session.getMemberId()==identity.memberId() && hash(token).equals(session.getRefreshHash())) session.revoke();
-        }));
+        try {
+            identity=jwt.parse(token, "refresh");
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
+            log.info("[AuthService]: 로그아웃 완료 reason=invalid_or_expired_refresh_token");
+            return;
+        }
+        boolean revoked = Boolean.TRUE.equals(tx.execute(status -> sessions.findLocked(identity.sessionId()).map(session -> {
+            if (session.getMemberId()==identity.memberId() && hash(token).equals(session.getRefreshHash())) {
+                session.revoke();
+                return true;
+            }
+            return false;
+        }).orElse(false)));
+        if (revoked) {
+            log.info("[AuthService]: 로그아웃 성공 memberId={}", identity.memberId());
+        } else {
+            log.info("[AuthService]: 로그아웃 완료 memberId={} reason=session_not_active", identity.memberId());
+        }
     }
     public AuthenticatedMember authenticate(String token) {
-        var identity=parse(token, "access");
-        return tx.execute(status -> {
-            var session=checked(identity);
-            var member=members.findById(identity.memberId()).orElseThrow(AuthService::invalid);
-            session.touch(clock.instant());
-            return new AuthenticatedMember(member.getId(), session.getId(), member.getRole().name());
-        });
+        try {
+            var identity=parse(token, "access");
+            return tx.execute(status -> {
+                var session=checked(identity);
+                var member=members.findById(identity.memberId()).orElseThrow(AuthService::invalid);
+                session.touch(clock.instant());
+                return new AuthenticatedMember(member.getId(), session.getId(), member.getRole().name());
+            });
+        } catch (BusinessException exception) {
+            log.warn("[AuthService]: 인증 실패 reason={}", exception.getErrorCode().getCode());
+            throw exception;
+        }
     }
     private LoginSession checked(JwtProvider.TokenIdentity identity) {
         var session=sessions.findLocked(identity.sessionId()).orElseThrow(AuthService::invalid);
@@ -103,7 +138,7 @@ public class AuthService {
         catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     private static BusinessException invalid() { return new BusinessException(AuthErrorCode.INVALID_TOKEN); }
-    private record LoginResult(IssuedTokens tokens, AuthErrorCode error) {}
+    private record LoginResult(IssuedTokens tokens, Long memberId, AuthErrorCode error) {}
     public record IssuedTokens(TokenResponse response, String refreshToken, boolean rememberMe, Instant sessionExpiresAt) {
         @Override public String toString() { return "IssuedTokens[redacted]"; }
     }
